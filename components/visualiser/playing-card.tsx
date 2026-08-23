@@ -1,25 +1,30 @@
 import { cn } from "@/lib/utils";
 
-export type CardState = {
+export type PlayingCardProps = {
 	/** Position in the row, 0-indexed from the left. */
 	index: number;
 	rank: number;
-	isPivot: boolean;
-	isComparing: boolean;
+	/** The slot this step is built around — quicksort's pivot, the shuffle's cursor. */
+	isAnchor: boolean;
+	/** The slot under inspection — `j` in both algorithms. */
+	isFocus: boolean;
+	/** Mid-swap, so it rides above its neighbours while it slides. */
 	isSwapping: boolean;
-	isPlaced: boolean;
+	/** Holding a card that will never move again. */
+	isSettled: boolean;
+	/** Outside the slice currently in play. */
 	isDimmed: boolean;
 };
 
-export function QuicksortCard({
+export function PlayingCard({
 	index,
 	rank,
-	isPivot,
-	isComparing,
+	isAnchor,
+	isFocus,
 	isSwapping,
-	isPlaced,
+	isSettled,
 	isDimmed,
-}: CardState) {
+}: PlayingCardProps) {
 	return (
 		<li
 			// The row is a fixed grid of slots: each card is the same width and steps
@@ -30,21 +35,21 @@ export function QuicksortCard({
 				transform: `translateX(calc(${index} * (100% + var(--card-gap))))`,
 				opacity: isDimmed ? 0.45 : 1,
 				// Cards in motion or under inspection ride above their neighbours.
-				zIndex: isSwapping ? 30 : isComparing || isPivot ? 20 : 10,
+				zIndex: isSwapping ? 30 : isFocus || isAnchor ? 20 : 10,
 			}}
 		>
 			<div
 				className={cn(
 					"relative flex aspect-[5/7] flex-col justify-between rounded-lg bg-card p-1.5 ring-1 ring-foreground/15 transition-all duration-300 ease-out",
-					isPlaced &&
+					isSettled &&
 						"bg-emerald-500/10 ring-emerald-500/60 dark:bg-emerald-400/10",
-					isPivot &&
+					isAnchor &&
 						"bg-amber-500/15 ring-2 ring-amber-500 dark:bg-amber-400/15",
-					isComparing && "bg-sky-500/15 ring-2 ring-sky-500 dark:bg-sky-400/15",
+					isFocus && "bg-sky-500/15 ring-2 ring-sky-500 dark:bg-sky-400/15",
 					isSwapping && "shadow-lg shadow-sky-500/25",
-					isSwapping && !isPivot && "ring-2 ring-sky-500",
-					(isComparing || isSwapping) && "-translate-y-3",
-					isPivot && !isComparing && "-translate-y-1.5",
+					isSwapping && !isAnchor && "ring-2 ring-sky-500",
+					(isFocus || isSwapping) && "-translate-y-3",
+					isAnchor && !isFocus && "-translate-y-1.5",
 				)}
 			>
 				<span

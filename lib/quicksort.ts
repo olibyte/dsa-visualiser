@@ -7,10 +7,8 @@
  * directions without re-running the algorithm.
  */
 
-export type Card = {
-	id: string;
-	rank: number;
-};
+import { type Card, cardName } from "@/lib/cards";
+import type { BaseStep, PseudoLine } from "@/lib/visualiser";
 
 export type PseudoLineId =
 	| "qs-sig"
@@ -26,21 +24,12 @@ export type PseudoLineId =
 	| "p-place"
 	| "p-return";
 
-export type PseudoLine = {
-	id: PseudoLineId;
-	fn: "quicksort" | "partition";
-	text: string;
-	indent: number;
-	/** Function headers label a block rather than executing. */
-	isSignature?: boolean;
-};
-
 /**
  * The algorithm as the visualiser narrates it. A few lines fold two statements
  * together (`pivot ← A[hi];  i ← lo`) so that every line maps onto exactly one
  * step of the animation.
  */
-export const PSEUDOCODE: PseudoLine[] = [
+export const PSEUDOCODE: PseudoLine<PseudoLineId>[] = [
 	{
 		id: "qs-sig",
 		fn: "quicksort",
@@ -98,70 +87,23 @@ export type StepKind =
 	| "return"
 	| "done";
 
-export type Step = {
-	kind: StepKind;
-	/** The pseudocode line executing now, i.e. the top frame's line. */
-	line: PseudoLineId | null;
-	/** Card ids, left to right, after this step's mutation. */
-	order: string[];
+/** `line` is the top frame's line, `range` its `lo`/`hi` slice. */
+export type Step = BaseStep<StepKind, PseudoLineId> & {
 	/** Bottom of the stack first. */
 	stack: StackFrame[];
-	/** Positions holding a card that will never move again. */
-	sorted: boolean[];
-	/** The `lo`/`hi` slice the top frame is working on. */
-	range: [number, number] | null;
 	pivot: number | null;
 	/** The index being compared against the pivot (`j`). */
 	compare: number | null;
 	/** First position of the "not smaller than pivot" group (`i`). */
 	boundary: number | null;
 	swapping: [number, number] | null;
-	message: string;
 };
-
-const RANKS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-/** Deliberately unsorted, and fixed so server and client render the same deck. */
-const INITIAL_ORDER = [7, 2, 9, 4, 10, 3, 8, 5, 6];
-
-export function cardId(rank: number): string {
-	return `spade-${rank}`;
-}
-
-export function createDeck(): Card[] {
-	return INITIAL_ORDER.map((rank) => ({ id: cardId(rank), rank }));
-}
-
-export function isSorted(cards: Card[]): boolean {
-	return cards.every((card, i) => i === 0 || cards[i - 1].rank <= card.rank);
-}
-
-export function shuffle(cards: Card[]): Card[] {
-	const next = [...cards];
-	// Fisher-Yates, retried so "Scramble" never hands back a sorted deck.
-	for (let attempt = 0; attempt < 10; attempt++) {
-		for (let i = next.length - 1; i > 0; i--) {
-			const j = Math.floor(Math.random() * (i + 1));
-			[next[i], next[j]] = [next[j], next[i]];
-		}
-		if (!isSorted(next)) break;
-	}
-	return next;
-}
-
-export function sortedDeck(): Card[] {
-	return RANKS.map((rank) => ({ id: cardId(rank), rank }));
-}
-
-function name(card: Card): string {
-	return `♠${card.rank}`;
-}
 
 export function buildSteps(initial: Card[]): Step[] {
 	const cards = [...initial];
 	const steps: Step[] = [];
 	const stack: StackFrame[] = [];
-	const sorted = new Array<boolean>(cards.length).fill(false);
+	const settled = new Array<boolean>(cards.length).fill(false);
 	let nextFrameId = 0;
 
 	const record = (
@@ -176,7 +118,7 @@ export function buildSteps(initial: Card[]): Step[] {
 			line: top ? top.line : null,
 			order: cards.map((card) => card.id),
 			stack: stack.map((frame) => ({ ...frame })),
-			sorted: [...sorted],
+			settled: [...settled],
 			range: null,
 			pivot: null,
 			compare: null,
@@ -201,10 +143,10 @@ export function buildSteps(initial: Card[]): Step[] {
 		stack.push(frame);
 
 		const pivot = cards[hi];
-		frame.detail = `pivot ${name(pivot)}`;
+		frame.detail = `pivot ${cardName(pivot)}`;
 		record(
 			"pivot",
-			`Take the last card, ${name(pivot)}, as the pivot. The boundary i starts at ${lo}.`,
+			`Take the last card, ${cardName(pivot)}, as the pivot. The boundary i starts at ${lo}.`,
 			{
 				range: [lo, hi],
 				pivot: hi,
@@ -215,19 +157,23 @@ export function buildSteps(initial: Card[]): Step[] {
 		let boundary = lo;
 		for (let j = lo; j < hi; j++) {
 			frame.line = "p-if";
-			record("compare", `Is ${name(cards[j])} smaller than ${name(pivot)}?`, {
-				range: [lo, hi],
-				pivot: hi,
-				compare: j,
-				boundary,
-			});
+			record(
+				"compare",
+				`Is ${cardName(cards[j])} smaller than ${cardName(pivot)}?`,
+				{
+					range: [lo, hi],
+					pivot: hi,
+					compare: j,
+					boundary,
+				},
+			);
 
 			if (cards[j].rank < pivot.rank) {
 				frame.line = "p-swap";
 				if (boundary === j) {
 					record(
 						"keep",
-						`Yes — ${name(cards[j])} is already on the low side, so i just moves up.`,
+						`Yes — ${cardName(cards[j])} is already on the low side, so i just moves up.`,
 						{
 							range: [lo, hi],
 							pivot: hi,
@@ -238,7 +184,7 @@ export function buildSteps(initial: Card[]): Step[] {
 				} else {
 					const moved = cards[j];
 					swap(boundary, j);
-					record("swap", `Yes — swap ${name(moved)} onto the low side.`, {
+					record("swap", `Yes — swap ${cardName(moved)} onto the low side.`, {
 						range: [lo, hi],
 						pivot: hi,
 						compare: boundary,
@@ -249,7 +195,7 @@ export function buildSteps(initial: Card[]): Step[] {
 				boundary += 1;
 			} else {
 				// Still sitting on the `if`: the condition was false, so nothing runs.
-				record("keep", `No — ${name(cards[j])} stays on the high side.`, {
+				record("keep", `No — ${cardName(cards[j])} stays on the high side.`, {
 					range: [lo, hi],
 					pivot: hi,
 					compare: j,
@@ -261,10 +207,10 @@ export function buildSteps(initial: Card[]): Step[] {
 		frame.line = "p-place";
 		const swapped = boundary !== hi;
 		if (swapped) swap(boundary, hi);
-		sorted[boundary] = true;
+		settled[boundary] = true;
 		record(
 			"place",
-			`Everything left of index ${boundary} is smaller, so ${name(pivot)} belongs there.`,
+			`Everything left of index ${boundary} is smaller, so ${cardName(pivot)} belongs there.`,
 			{
 				range: [lo, hi],
 				pivot: boundary,
@@ -302,7 +248,7 @@ export function buildSteps(initial: Card[]): Step[] {
 			return;
 		}
 		if (lo === hi) {
-			sorted[lo] = true;
+			settled[lo] = true;
 			record(
 				"base",
 				`quicksort(${lo}, ${hi}) — one card is trivially sorted, so it returns.`,
@@ -339,7 +285,7 @@ export function buildSteps(initial: Card[]): Step[] {
 	};
 
 	quicksort(0, cards.length - 1);
-	sorted.fill(true);
+	settled.fill(true);
 	record(
 		"done",
 		"Sorted — the call stack is empty and every card is in place.",
