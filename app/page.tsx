@@ -17,6 +17,13 @@ const VISUALISERS: Visualiser[] = [
 			"Pick a pivot, partition the rest around it, then recurse on each side — with the call stack alongside.",
 		complexity: "O(n log n) average · O(n²) worst",
 	},
+	{
+		href: "/fisher-yates",
+		name: "Fisher-Yates shuffle",
+		tagline:
+			"Fill each slot from the back, drawing from the cards still in play — the shrinking range is what makes every ordering equally likely.",
+		complexity: "O(n) time · O(1) extra space",
+	},
 ];
 
 export default function Home() {
