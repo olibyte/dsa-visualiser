@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { FisherYatesVisualiser } from "@/components/fisher-yates-visualiser";
+import { ShuffleBiasChart } from "@/components/shuffle-bias-chart";
 
 export const metadata: Metadata = {
 	title: "Fisher-Yates shuffle",
@@ -27,6 +28,8 @@ export default function FisherYatesPage() {
 				</header>
 
 				<FisherYatesVisualiser />
+
+				<ShuffleBiasChart />
 			</main>
 		</div>
 	);
