@@ -38,7 +38,7 @@ const STEP_DURATION: Record<StepKind, number> = {
 	done: 0,
 };
 
-const SPEEDS = [0.25,0.5, 1, 2] as const;
+const SPEEDS = [0.25, 0.5, 1, 2] as const;
 
 export function QuicksortVisualiser() {
 	const [deck, setDeck] = useState<Card[]>(createDeck);
